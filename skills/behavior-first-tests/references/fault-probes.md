@@ -10,7 +10,7 @@ Use when running isolated mutations, investigating false-green tests, or verifyi
 ## Probe contract
 
 - Assert the **correct** contract from the product/API, never the current output. A probe that encodes observed behavior proves nothing.
-- Include a **passing control** in the same file: same harness, same input shape, a value the code handles correctly. It proves setup works and that the failing case fails because of the defect. A control that fails means the probe is wrong, not the code.
+- Confirm the intended tests ran to completion on both source variants. Zero selections, partial output, and cached results from a different revision cannot establish a pass or a survivor. Include a **passing control** in the same file: same harness, same input shape, a value the code handles correctly. It proves setup works and that the failing case fails because of the defect. A control that fails means the probe is wrong, not the code.
 - Count only **assertion failures** tied to the claim. Import/setup errors, TypeErrors from probe code, and timeouts are not evidence. An error thrown by production code counts when the claim is "throws".
 - Use the most real entry practical: the project's own harness, real components/stores, allowed DB/service doubles only. When the full entry is impractical, probe the narrowest real function that owns the defect and name the user step left inferred.
 - Give probe files a distinct suffix (for example `*.probe.test.ts`) and a header comment naming the claim or bug id. Record the command and the decisive output line verbatim (expected vs received).

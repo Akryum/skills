@@ -28,7 +28,7 @@ Choose the smallest boundary that executes the real behavior needed to protect t
 - Generated artifacts: consume the actual generated code, configuration, file, or package through its intended consumer. Text matching alone does not prove it loads or works.
 - Types: use compile-time assertions and appropriate rejected usage cases. A function's existence is no runtime proof; keep compile-only claims separate.
 
-A narrow pure test remains useful, but do not describe it as proof of a larger workflow it never executes. Add broader coverage where that workflow is the important contract.
+A narrow pure test remains useful, but do not describe it as proof of a larger workflow it never executes. Add broader coverage where that workflow is the important contract. Follow the project’s documented harness boundaries.
 
 Real entry points may clone data, normalize identities, or make a fallback harmless, shielding a distinct adapter/helper contract. Keep the useful workflow test and add a focused real exported-helper, adapter, or supported extension test only when that separate contract matters. Do not replace owned normalization or invent unsupported input merely to expose a fault.
 
@@ -57,7 +57,7 @@ Prefer existing helpers over another fake. Real DB/service integration can add c
 
 For reusable stateful fakes, validate the dependency semantics scenarios rely on, such as filtering, writes, errors, and ordering. Where drift could invalidate several tests, use shared contract cases against the fake and real dependency when practical. Make unsupported operations fail clearly instead of silently returning success; do not build a duplicate service. Shared fakes, stubs, scripted transports and snapshot serializers are test infrastructure with tests of their own: cover the semantics consumers rely on, and make unexpected calls fail visibly and stay recorded even when production code swallows the error. Where an API schema exists, validate fake responses against it.
 
-When provider interoperability matters, use an existing consumer/provider verification workflow, or supported schemas/sandbox checks for third-party services, where available. This checks interface compatibility; provider functional tests must establish persistence and business behavior. Do not mandate a new contract framework or live infrastructure for every mocked dependency.
+When provider interoperability matters, use an existing consumer/provider verification workflow, or supported schemas/sandbox checks for third-party services, where available. Schema checks establish shape. Provider verification establishes whether the real provider meets consumer expectations. Establish persistence and business behavior through provider functional tests. Do not mandate a new contract framework or live infrastructure for every mocked dependency.
 
 Plain callbacks and event logs can observe real execution without replacing it. Prefer these when a mocking framework adds no value. A spy that calls the original implementation observes behavior; replacing its implementation or return value makes it a mock. Use observers only when the observed event/count is itself a public contract, and assert user outcomes too when needed.
 
@@ -69,9 +69,9 @@ If external infrastructure is unavailable, use the allowed DB/service mocks to c
 
 ## Implement the preflight scenario
 
-For an actual bug, write the failing regression first, confirm it fails for the intended reason, then fix the production code. For new behavior, use the same test-first approach when practical. Reuse shared setup/fixtures, but keep every value a test asserts on visible in its body: builders with overridable defaults, descriptive over DRY. One behavior per test, named for the behavior and its outcome; a name that needs "and" is two tests. Keep loops and conditionals out of test bodies; vary cases through a table of inputs and expected values.
+For an actual bug, write the failing regression first, confirm it fails for the intended reason, then fix the production code. For new behavior, use the same test-first approach when practical. Reuse shared setup/fixtures, but keep every value a test asserts on visible in its body: builders with overridable defaults, descriptive over DRY. Name one coherent behavior and its outcome. Keep multiple assertions when they prove the same contract, such as changing the intended record and preserving its neighbor. Move scenario branching into separate cases or explicit table inputs.
 
-Derive expected results from the product/API contract, domain rules, or independently known examples, and write them before running the code. Do not copy current implementation output or reuse the production algorithm as the oracle. Review snapshots against that contract before accepting updates; matching current output does not establish correctness. Prefer small or inline snapshots, and state why updated output is correct.
+Derive expected results from the product/API contract, domain rules, or independently known examples, and write them before running the code. Do not copy current implementation output or reuse the production algorithm as the oracle. Review snapshots against that contract before accepting updates; matching current output does not establish correctness. Prefer small snapshots with a stated reason for updates. Use strict structural assertions when serialization collapses meaningful values such as omitted versus explicitly undefined fields.
 
 While implementing, treat existing tests as read-only. If one looks wrong against the contract, report it with evidence; do not edit, delete, skip or special-case its inputs to get green. Change it only within an in-scope contract change or bug fix, and say why the old assertion was wrong.
 
@@ -104,7 +104,7 @@ Make inputs distinguish correct and broken implementations:
 
 For async ownership, hold an external reply, end the owning session/scope or resource visit, and reacquire when supported. Release the old reply and assert it cannot revive ended ownership or publish into the new visit; verify fresh work still succeeds. See [scenario patterns](references/scenario-patterns.md) for examples.
 
-Assert after the relevant operation completes. Optimistic UI changes, accepted requests, or queued jobs do not prove completed success.
+Assert after the specific operation completes. Tie its completion signal to the triggering action. Optimistic UI changes, accepted requests, or queued jobs do not prove completed success.
 
 Inspect completion helpers too: an async helper returning a published Promise adopts it and can hide a missing await in production. For completion/publication claims, hold an external response and observe the actual public callback/state separately, then release it and check the final result. Read again through a fresh or uncached path when persistence is claimed. With a stateful external mock, this proves application behavior against simulated persistence; do not label it real DB persistence. For failure/recovery, check rejected effects stay absent, prior state remains usable, and subsequent valid work succeeds.
 
@@ -120,13 +120,13 @@ Choose supporting detail as needed:
 - For browser/process harnesses or independent evaluation of this skill, read [references/execution-and-evaluation.md](references/execution-and-evaluation.md). Keep execution constraints portable and trials uncontaminated.
 - For any fault probe, read [references/fault-probes.md](references/fault-probes.md).
 - For audits of existing suites, read [references/auditing.md](references/auditing.md); for consequences inside a running service, [references/live-verification.md](references/live-verification.md).
-- For suite infrastructure (mutation testing in CI, arid skip lists, coverage policy, test sizes, flaky quarantine, fake ownership, schema drift, snapshot policy), read [references/suite-practices.md](references/suite-practices.md).
+- For suite infrastructure (run completion, mutation pilots, coverage, selection, flakes, contracts, snapshots), read [references/suite-practices.md](references/suite-practices.md).
 
 ## Prove failure sensitivity
 
 For each important claim, identify a realistic defect that should fail the test. For high-risk boundaries, weak assertions, or tests proposed as regression proof, run a targeted fault probe when practical. Do not require an exhaustive mutation campaign for routine changes.
 
-1. Run the focused baseline and confirm the intended source implementation is loaded. Rerun new tests several times; one that flips on unchanged source is not accepted until its waits or state are fixed. A test flaking near 1% of runs no longer works as a signal; investigate an existing flaky test before quarantining it, since a new flake can expose a production race.
+1. Run the focused baseline on the intended source. Verify from runner evidence that the expected cases actually ran and finished. Report zero selection, interruptions, and required skips as incomplete. Record the command, observed failure, passing rerun, and skipped checks in the project’s verification report. Rerun new tests to catch obvious instability. Use run history to assess rare flakes and investigate new flakes before quarantine.
 2. Probe a plausible production defect in isolated source/aliases with private writable caches, generated modules, temporary paths and reports. Dependency links alone do not isolate writes. Never inject defects into a shared checkout or dependency tree. Keep probes in a scratch folder run through the project's own runner configuration.
 3. Require an assertion failure tied to the claimed behavior. Syntax/import failures, unrelated timeouts, and setup failures are not proof. For a new test claimed to add protection, also run the existing tests for that area against the same defect. If one already fails, the new test catches nothing unique: keep it only for a distinct contract or input class and say which, otherwise drop it or choose a defect the existing suite misses.
 4. For a survivor, verify reachability and demonstrate a promised observable defect with legitimate input; do not score equivalent changes. Strengthen genuinely weak scenarios, then confirm correct-source pass and defect failure. Never kill a survivor with a change-detector test (logging, timeouts/backoff, flags, capacity constants); record why it is not worth a test. Protective normalization and distinct adapter contracts are covered in [fault probes](references/fault-probes.md).
@@ -140,7 +140,7 @@ If a probe cannot run, state the proposed defect and that sensitivity remains un
 
 For an audit request, report concrete gaps with file/line, escaping defect, stronger user scenario, and whether the finding was demonstrated or inferred. Audit does not authorize rewriting tests. Delegate only when requested or otherwise authorized. Follow [references/auditing.md](references/auditing.md) for slicing, finding format, evidence per claim type, status and severity scales, pruning, and report shape.
 
-- Audit in a context separate from the one that wrote the tests. Report only findings that affect fault detection; skip style nits. A "cannot fail" or "redundant" claim is demonstrated only by a surviving mutant or a replaced function body that stays green.
+- Audit in a context separate from the one that wrote the tests. Report only findings that affect fault detection; skip style nits. A surviving mutation demonstrates a miss for that specific fault. Before claiming redundancy, compare the suite with and without the candidate against relevant faults and preserve distinct contracts.
 - Look first for tests that assert current buggy behavior as intended, and for shared helpers, fakes or fixtures that ignore inputs (filters, sort, pagination, HTTP method, body) or swallow unexpected calls. One such helper hides defects in every consumer.
 - Run the required bug-hunt sweep in [auditing](references/auditing.md): input classes per function kind, concurrency and lifecycle scenarios, and probing untested guards (lockout, last admin, permission) instead of filing them as test-only. A code comment documenting a silent failure does not refute the bug.
 - Group a repeated weakness once with all occurrences. Deduplicate production bugs by root cause and give each one owner location; cross-reference related causes.

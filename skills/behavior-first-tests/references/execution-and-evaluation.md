@@ -10,7 +10,7 @@ Check inherited remote-browser routing before startup. A headless flag or local 
 
 Own created resources explicitly. Signal or close only those resources; never kill all browsers/processes by name. Descendants may detach into different process groups, so a parent/group exit alone need not prove release. Use supported ownership handles/markers and bounded shutdown, including forced cleanup when appropriate. Verify actual command interruption as well as a cleanup helper when command wiring is part of the claim.
 
-Protect acquisition itself: register teardown before later setup can fail, keep independently acquired identities, and ensure emergency cleanup still works when the function under test is defective. Separate the scored release observation from fallback cleanup. Report which resources stopped and which remain unverified.
+Protect acquisition itself: register teardown before later setup can fail, keep independently acquired identities, and ensure emergency cleanup still works when the function under test is defective. Stop before the test body if isolation fails. In teardown, attempt the remaining independent cleanups if one fails, then report the failures. For a shared fixture, probe a failure after acquisition and before setup finishes, and a failure in the first cleanup with another resource still pending. Separate the scored release observation from fallback cleanup. Report which resources stopped and which remain unverified.
 
 Fault copies need private writable caches, generated modules, output and temporary paths as described in [fault probes](fault-probes.md). Shared dependency links alone do not provide that isolation.
 
@@ -24,6 +24,6 @@ When a realistic trial is warranted and authorized:
 4. Review the resulting tests, then run the correct implementation and independently selected, legitimate source faults against those exact final tests. Score meaningful assertion failures and useful scenarios; exclude equivalent changes, setup failures and unrelated timeouts. Check allowed mock boundaries and failure-safe cleanup too.
 5. Make only changes justified by observed behavior. Preserve failed attempts and outcome boundaries in temporary evidence; do not turn a small trial into a universal quality claim.
 
-For an audit run, score precision as well as recall: the share of reported claims that verification refuted, downgraded or merged as duplicates, plus a spot-check of sampled structural findings. Feed recurring false positives back into the skill or the project's skip rules.
+For an audit run, report confirmed, refuted, downgraded, duplicate, and unverified claims separately. Estimate precision against independently adjudicated findings. Measure recall only against independently known faults, such as a blind seeded set. Raw finding counts show review yield. Feed recurring false positives back into the skill or the project's skip rules.
 
 Evaluate a skill revision with application outcomes, not checks that its prose contains prescribed phrases. Use the project's existing runner and allowed external doubles; do not add live services or a new test stack solely for the trial.

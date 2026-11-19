@@ -1,68 +1,47 @@
 # Suite-Level Practices
 
-Use when setting up or reviewing infrastructure that keeps a whole suite trustworthy: mutation testing in CI, coverage policy, test sizes, flaky-test handling, test selection, fake ownership, schema drift and snapshot policy. Routine test writing does not need it. Propose infrastructure changes; do not add tools, CI jobs or config without authorization. Evidence and limits are in [research](research.md) sections 11–18. Items marked *not verified* come from inference in the source research, not from fetched tool documentation; confirm them against the installed tool version.
+Read when reviewing test runners, CI, mutation, selection, test doubles, or snapshot policy. Follow the project's existing commands and limits. For supporting evidence, see [research](research.md).
+
+## Run completion
+
+- Verify that the selected targets and required matrix branches ran to completion. Use the runner's actual results for the declared scope. When a runner emits summaries per binary or shard, account for each required part.
+- Account explicitly for intentional skips and ignored tests. Zero selection, unexpected cancellation, setup failure, and truncated output leave required verification incomplete. Keep first-attempt and terminal diagnostics.
+- Baselines may tolerate specific completed failures. Preserve evidence of a different failure cause under a known test ID. Handle intentionally bounded repair runs as partial. Keep unseen entries out of pruning decisions and keep partial results out of full-suite approval.
 
 ## Mutation testing in CI
 
-- **Diff-scoped and advisory.** Mutate changed, covered lines on each PR and post specific survivors as review comments. Never gate merges on a global mutation score; equivalent mutants distort it.
-- **Periodic full runs.** Incremental and diff runs miss indirect effects, so schedule full runs (nightly or weekly).
-- **StrykerJS.** The vitest runner always uses per-test coverage, runs single-threaded and does not support browser mode. `--incremental` (or `"incremental": true`) reuses earlier results stored in `reports/stryker-incremental.json`; keep that file as a CI artifact seeded from the main branch, not committed. It does not detect changes to dependencies, environment variables or `.snap` files, so full runs need `--force`. Scope PR runs to changed files with `--mutate`. Whether the vitest runner reports the per-test details incremental mode needs to track test changes is *not verified*.
-- **cargo-mutants.** PR runs: `git diff <base> > DIFF && cargo mutants --in-diff DIFF`; the docs call it no substitute for a full run, and test-only diffs produce no mutants. Full runs: `--shard k/n` across a CI matrix with identical arguments on every shard, plus `--baseline=skip` when an earlier job already ran the tests, and an explicit `--timeout`. Cost levers: a `[profile.mutants]` inheriting `test` with `debug = "none"` selected by `profile = "mutants"` in `.cargo/mutants.toml`, skipping doctests (`-- --all-targets`), and a faster linker.
-- **Flaky tests corrupt kill signals.** A mutant "killed" by a flaky test is not evidence; deflake or exclude such tests before trusting mutation results.
+- Pilot one small production slice in advisory mode. Verify the unmutated tests pass, and confirm a positive executed test count for a known kill and a known covered survivor. Report actionable missed faults and runtime. Expand scope and cadence using that evidence. Avoid a global score gate.
+- **StrykerJS.** With Vitest 5, use a runner containing the test-name filter fix, released in 10.1.0. Check compatibility for the installed runner and any Browser Mode project. Vitest reports test locations for incremental reuse. Invalidate cached results after changes to untracked inputs such as dependencies, environment variables or snapshots. `--force` reruns within the configured scope. Remove scope filters for a full run. [Runner fix](https://github.com/stryker-mutator/stryker-js/pull/6214) · [Release](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0) · [Incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/)
+- **cargo-mutants.** Use `--in-diff` for changed production code. On test-only changes, target the owning production module explicitly. Use `--baseline=skip` only when the equivalent unmutated tests completed green on the same revision and configuration, and supply an explicit timeout. Use `--shard k/n` if a parallel full run is justified. Check whether doctests contain independent behavioral coverage before excluding them. [Diff scope](https://mutants.rs/in-diff.html) · [Baseline](https://mutants.rs/baseline.html)
+- Keep a reason for each mutation exclusion in repo configuration. Start from observed noise. Keep logging, timing, retries, flags, and capacity in scope where they affect a contract. A kill from a flaky test needs independent confirmation.
 
-## Arid skip list
+## Coverage and pruning
 
-Keep one shared list of code not worth mutating, in the mutation tool configs (Stryker config, `.cargo/mutants.toml`), each entry with a one-line reason. Start from the categories that removed most noise at Google: logging and tracing macros, metrics and telemetry, timeouts/retry/backoff, feature-flag plumbing, collection capacities and debug/display formatting. cargo-mutants supports skipping by source attribute, path filter and function-name regex, and `--list` previews what will run; the exact attribute and config key names (`#[mutants::skip]`, `exclude_re`) are *not verified*. Grow the list from "not useful" review feedback and keep it in the repository, where false positives become the next rule. Do not skip code whose timing or flag behavior is itself a user contract.
-
-## Coverage
-
-- No coverage gate or target, global or per diff. A target becomes a ceiling and rewards tests that only execute lines; half of Meta's useful mutant-killing tests added no line coverage.
-- Use coverage while authoring and reviewing to find unexecuted branches, then ask which assertion would tell correct behavior from a plausible defect there.
-- Judge suite strength by surviving mutants on changed lines and pseudo-tested functions (a body replaced without any test failing), not by percentages.
+Use coverage to find unexecuted branches. Keep coverage gains out of acceptance criteria for individual tests. A useful regression may exercise an already-covered path. Compare test deletions against named faults and retain distinct contracts. See [auditing](auditing.md#pruning).
 
 ## Test sizes
 
-Define tiers by the resources a test may use, not by the label "unit" or "integration":
-
-- **Small:** one process, no network, no real disk or database, no sleeps. Runs on every change.
-- **Medium:** local services only (a database or service container on localhost), no external hosts. Runs on every change, in its own job.
-- **Large:** the deployed stack end to end. A thin smoke set of critical journeys; edge cases belong in smaller tiers.
-
-Flakiness rises with size, so track flaky rates and set the flake budget per tier, not for the whole suite, and run each tier as a separate CI job so a large-tier flake cannot block small-tier signal. Enforce the limits where the runner allows it (no network in the small tier) rather than by convention. Tier choice does not change the mock policy: DB and external-service doubles stay allowed in any tier.
+Budget resources separately from behavior scope. A pure rule may run in-process. A full flow can use local services and a browser, or require a deployed stack. Keep setup isolated, prefer bounded waits, and choose jobs, run cadence and flake budgets using local risk and runtime.
 
 ## Flaky tests
 
-- **Retry to detect, never to hide.** A retry that flips red to green flags the test and opens an issue; it does not silently turn the run green. Runner retry options (vitest `retry`, cargo-nextest retries) can feed detection; their flaky-reporting behavior is *not verified*.
-- **Investigate before quarantining.** Missing waits on async work are the leading cause, and a newly flaky test can expose a production race. Read the failing path before suppressing it.
-- **Quarantine design.** Quarantine through a checked-in list or annotation linked to an issue with an owner (CODEOWNERS can route it). Quarantined tests keep running in a non-blocking job, return automatically after a run of clean results, and have a size and age cap; quarantined tests protect nothing. Never rewrite results in place, and never let merges depend on a flakiness service being available.
-- **Keep history.** Store per-test results (for example JUnit reports) as CI artifacts. Keep flakiness data out of build-cache inputs so caching stays hermetic.
-- **Scale.** At thousands of tests, a checked-in list, issue links and a visible flaky table are enough; Bayesian scores and learned selection were built for orders of magnitude more runs.
+- Preserve the first failure and retry outcome. A configured gate can accept a passing retry while still surfacing the flake. A test with flake history can fail persistently on a new change.
+- Investigate flaky failures for timing, isolation and production races. Route quarantine to an issue and owner. Keep quarantined tests running visibly off the blocking path and choose expiry and reinstatement criteria locally.
 
 ## Test selection
 
-Select tests from the dependency graph on PRs only with the full suite as a safety net on merge or in the merge queue. Avoid coverage-matrix selection; its data goes stale under churn. A test that never fails may run later or less often; that alone is no reason to delete it (see pruning in [auditing](auditing.md)).
+Before gating on a new selector, compare its choices against a full run on the same revision. Inspect omitted reproducible failures for change attribution and measure end-to-end latency. Fall back to the full run for unknown dependencies, fixtures, or configuration changes and retain a regular full-run safety net.
 
-## Fakes and test doubles
+## Fakes and contracts
 
-- The owner of a real implementation owns its fake, placed beside it at the dependency root: one shared fake per boundary, not one per caller.
-- Run one contract suite against both real and fake, for example `describe.each([real, fake])` in TypeScript or a generic `fn contract_suite<T: Trait>()` in Rust, so fake drift fails visibly. Fakes throw on unsupported options.
-- A lint rule flagging mocks of internal domain modules can enforce the skill's mock boundary; no existing rule was found, so this is a proposal.
-- This complements, and does not widen, the skill's mock policy: DB and external-service doubles stay allowed; replacing time or scheduling still needs the complex-algorithm exception.
-
-## Schema drift
-
-When a project generates types, clients or fixtures from an API schema, or keeps HTTP fakes of its own API:
-
-- Regenerate in CI and fail on any diff, so generated types cannot drift from the schema the server serves.
-- Validate fake responses and fixture payloads against the same schema, so a fake cannot return a shape the server never sends.
-- Add consumer-driven contract tools (Pact or similar) only once separately deployed consumers exist; a monorepo that builds both ends together gets the same signal from the two checks above.
+- Give reusable fakes an owner. Check shared behavior against the real dependency where practical and fail clearly on unsupported operations. Use narrow stubs for specific external responses.
+- Codegen drift checks establish consistency with an input schema. Fake validation checks payload shape. Real provider verification checks consumer expectations. Deployment checks establish compatibility of the versions that ship. Choose verification for the claim and deployment risk.
 
 ## Snapshots
 
-- CI never writes snapshots: Vitest refuses to write and fails on mismatched, missing or obsolete snapshots when `CI` is set; insta's `--unreferenced=reject` fails orphaned snapshots, and `cargo insta review` forces a decision per change.
-- Prefer inline snapshots (`toMatchInlineSnapshot()`) for small values and cap the size of file snapshots; large ones go unread.
-- A change that updates snapshots states why the new output is correct, not only that it changed.
+- Keep checks read-only in CI. Vitest defaults to no writes in CI. Keep explicit update mode off. For Rust suites using `expect_test`, leave `UPDATE_EXPECT` unset for verification. Set it only for an intentional scoped update, inspect the diff, and rerun with it unset. Playwright can write missing snapshots even while failing their tests. Use `updateSnapshots: 'none'` for read-only checks. [Vitest](https://vitest.dev/guide/snapshot#ci-behavior) · [Playwright](https://playwright.dev/docs/api/class-testconfig#test-config-update-snapshots)
+- Keep snapshots short and state why the initial or updated output is correct. Use strict structural checks if serialization erases values that matter.
 
 ## Ownership
 
-Tests land in the same change as the code they cover. A team whose change breaks a product it did not test fixes the breakage and adds the missing test. Unowned flaky tests get ignored; route every quarantine or failure issue to a declared owner.
+Land appropriate tests with the change. The team relying on product behavior owns its regression check in shared CI, including when an infrastructure change reveals missing coverage. Route failure and quarantine issues to an owner. [Google's ownership rule](https://abseil.io/resources/swe-book/html/ch01.html#policies_that_scale_well)

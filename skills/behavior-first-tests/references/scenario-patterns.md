@@ -34,6 +34,8 @@ Weak: UI displays edited value immediately, API returns accepted status, or job 
 
 Stronger: await the appropriate completion signal, then verify result or stored effect through an independent consumer/read. For rejection, await failure/rollback, verify prior state and surfaced error, then prove a valid retry succeeds when recovery is claimed. A stateful external mock may provide simulated persistence; report that boundary accurately.
 
+For saves, match the actual request or distinguish the response by method, workspace, item, and payload as relevant. An unrelated successful response must leave the wait pending. When repeated saves share the same target and payload, capture the specific request or let the earlier operation settle first. Read back the exact row for persistence.
+
 For jobs, distinguish submission from worker processing. For distributed workflows, distinguish a local send from recipient application of the result.
 
 ## Reuse exposes incomplete cleanup
