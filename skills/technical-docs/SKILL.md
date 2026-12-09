@@ -39,10 +39,11 @@ Rules distilled from vuejs.org. Guide teaches, reference looks up. Never mix.
 ## Code samples
 
 - Minimal, one concept each, realistic names (no foo/bar). Include imports so it copy-pastes.
+- Show every file the sample depends on when it matters to understand it (imported component, handler, setup file, config). Group related files in a `::: code-group` so each file is a tab named by its fence title (```ts [handlers.ts]); label standalone blocks with their file name too. Skip files that are obvious or irrelevant.
 - Progressive: tiny, then evolved. Show wrong form next to right form.
 - Comments only on non-obvious lines, short. Show results as trailing comments (`// 0`).
 - Highlight the discussed lines in long blocks. Link a runnable playground when available.
-- Tabs (`code-group`) only for short orthogonal choices like package managers. Pick one default flavor per page.
+- Use `code-group` tabs for related files and for short orthogonal choices like package managers. Pick one default flavor per page.
 - Ratio: about 1 code block per 2-3 short paragraphs in guides; one example per API entry.
 
 ## Reference entry template
