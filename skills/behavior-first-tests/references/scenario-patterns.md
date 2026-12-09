@@ -116,6 +116,12 @@ Weak: one fresh client receives an explicit denial. This does not protect resour
 
 Stronger: with the same supported session, perform an allowed action on one resource and a denied action on another; assert no denied effects and continued allowed use. Separately exercise thrown/unavailable provider results through the permitted service boundary. If the contract requires fail-closed behavior, assert no publication or mutation, then a legitimate successful retry. Do not assume every application treats provider failure as denial; preserve documented error semantics.
 
+## Layout is presentation, not behavior
+
+Weak: a component test stubs the item under discussion, then asserts `item.previousElementSibling` contains the branch element, to prove "gates item sits right after the branch". It restates one template line. A harmless wrapper div breaks it, and it fails only if someone deliberately moves the item back. Its stub also hides the real component. The change is better verified once by screenshot.
+
+Stronger: write no test. Test layout only when it carries logic (items shown, hidden or ordered by data, permission or state) and then assert that rule through real rendering with at least two states that disagree.
+
 ## Late completion must respect ended ownership
 
 Weak: disposal occurs after all requests finish, or cleanup is checked only by a called helper.

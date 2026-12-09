@@ -13,6 +13,7 @@ Write tests that protect something a user relies on. A green result must mean th
 - Test useful logic and outcomes. Name the capability or regression protected, and explain the consequence if it breaks.
 - Keep application behavior under test real. Mocking databases and external services is allowed, including database drivers/ORMs, remote APIs, identity providers, object storage, payment services, and message brokers. Other mocking is allowed only when testing a complex algorithm; setup difficulty or async orchestration alone does not qualify.
 - Assertions must reject broken behavior. Coverage percentages, passing baselines, snapshots, call occurrence, and test counts alone do not establish this.
+- Write no test when none pays. Skip it when the change is presentation (placement, order or nesting of elements, copy, spacing, styling, icons): verify it visually or by screenshot and say so. Skip it when the only way to fail is someone deliberately reverting the change, or when it re-states the implementation (template, config or mapping) line by line. A conditional request (\"if a test exists, extend it\") with an unmet condition means write nothing and report that. Doing nothing is a valid outcome.
 
 ## Choose the boundary before writing
 
@@ -23,7 +24,7 @@ Choose the smallest boundary that executes the real behavior needed to protect t
 - Pure logic: call the real exported algorithm and assert complete outputs and important invariants.
 - API or application workflow: execute the real public entry, business rules, and relevant local collaborators. Persistence or external-service dependencies may be mocked.
 - Connector: execute the production client/adapter under test; its DB, SDK, HTTP, or external-service dependency may be mocked. Verify request targets, payloads, filters, results, and errors relevant to the claim. A mocked SDK does not prove SDK wire encoding; recorded SQL does not prove DB execution.
-- UI/lifecycle: exercise the real framework lifecycle or runtime when focus, shutdown, disposal, or platform behavior matters. Manually calling a cleanup helper does not prove the runtime invokes it. For component behavior, mount real children and stores, act through user events, query by role or accessible name, and assert rendered output and emitted events. Reading or calling component internals (instance state, stub props, manually emitted child events) does not prove the user-facing contract.
+- UI/lifecycle: exercise the real framework lifecycle or runtime when focus, shutdown, disposal, or platform behavior matters. Manually calling a cleanup helper does not prove the runtime invokes it. For component behavior, mount real children and stores, act through user events, query by role or accessible name, and assert rendered output and emitted events. Reading or calling component internals (instance state, stub props, manually emitted child events) does not prove the user-facing contract. Stubbing the very component whose behavior is claimed, or asserting sibling/parent DOM structure, tests the template rather than a user outcome.
 - CLI or background job: invoke the actual command/job entry and inspect meaningful outputs, exit status, persisted effects, and retry behavior as appropriate. A called helper alone does not prove command wiring.
 - Generated artifacts: consume the actual generated code, configuration, file, or package through its intended consumer. Text matching alone does not prove it loads or works.
 - Types: use compile-time assertions and appropriate rejected usage cases. A function's existence is no runtime proof; keep compile-only claims separate.
@@ -38,7 +39,7 @@ Before writing or replacing tests, record brief working notes covering:
 
 - **Entry and boundary:** real consumer entry and owned logic executed; substituted dependencies and permitted mock boundary.
 - **Contract:** user-visible outcome, relevant unchanged state, and distinct old contracts retained when replacing coverage.
-- **Defect:** one plausible mistake that would violate that contract.
+- **Defect:** one plausible accidental mistake that would violate that contract and that nothing else (types, existing tests, review) would catch. Undoing the change under test on purpose is not a defect. If you cannot name one, write no test.
 - **Inputs:** legitimate values or action sequence that make correct and faulty implementations differ.
 - **Oracle:** decisive public assertion with independent expected values; identify which assertion should fail under the defect.
 - **Lifetime:** when completion becomes observable and how acquired resources or held external work are released after failure, if applicable.
