@@ -1,0 +1,4 @@
+interface:
+  display_name: "Readable"
+  short_description: "Short, precise, easy-to-read chat answers"
+  default_prompt: "Use $readable to answer clearly, concisely, and with low cognitive load."
